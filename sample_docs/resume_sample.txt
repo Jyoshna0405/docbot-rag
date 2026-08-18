@@ -1,0 +1,44 @@
+REPLACE THIS FILE WITH YOUR OWN RESUME / PROJECT DOCS
+
+This is a placeholder so the project runs out of the box. Drop your real
+resume (as .pdf or .txt), project write-ups, or case study docs into this
+sample_docs/ folder, then re-run:
+
+    python ingest.py ../sample_docs
+
+Example of the kind of content that works well here:
+
+---
+Jyoshna - Software Engineer
+
+Experience:
+Qualcomm (Current) - Software Engineer, Texas
+- Working across C#/ASP.NET Core, React, Angular, and Azure cloud services.
+
+McKesson - Software Engineer
+- Built HIPAA-compliant clinical systems using Azure Service Bus and EF Core.
+- Integrated RAG (Retrieval-Augmented Generation) pipelines with Azure OpenAI
+  to let clinicians query internal clinical documentation using natural
+  language instead of manual search.
+
+Cognizant - Software Engineer
+- Delivered full-stack features in a microservices architecture.
+
+Hexaware - Software Engineer
+- Early career full-stack development role.
+
+Education:
+MS in Computer Science, Anderson University
+
+Skills:
+C#, ASP.NET Core, React, Angular, Azure (App Service, Service Bus, AI Search,
+OpenAI), Microservices, SQL, RAG pipelines, LLM integration
+---
+
+Once you swap this out for your real resume/project docs, DocBot will be
+able to answer questions like:
+  "What RAG experience does this person have?"
+  "What Azure services have they worked with?"
+  "Where did they get their master's degree?"
+
+...all grounded in the actual document text, not a generic guess.

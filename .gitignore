@@ -1,0 +1,16 @@
+# Secrets
+.env
+backend/.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Vector DB storage (regeneratable via ingest.py)
+backend/chroma_store/
+
+# OS
+.DS_Store
+.vs/

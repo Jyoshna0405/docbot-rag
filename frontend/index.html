@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>DocBot — RAG Document Assistant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --accent: #6366f1;
+    --text: #e8e8ec;
+    --muted: #9098a8;
+    --bubble-user: #6366f1;
+    --bubble-bot: #232734;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+  }
+  #root { width: 100%; max-width: 760px; display: flex; flex-direction: column; height: 100vh; }
+  .header {
+    padding: 20px;
+    border-bottom: 1px solid #262a35;
+  }
+  .header h1 { margin: 0; font-size: 20px; }
+  .header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .bubble {
+    max-width: 78%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    line-height: 1.45;
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+  .bubble.user {
+    align-self: flex-end;
+    background: var(--bubble-user);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+  .bubble.bot {
+    align-self: flex-start;
+    background: var(--bubble-bot);
+    border-bottom-left-radius: 4px;
+  }
+  .sources {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    padding: 16px 20px;
+    border-top: 1px solid #262a35;
+  }
+  input[type="text"] {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid #2c3140;
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .upload-row {
+    padding: 0 20px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .upload-row label {
+    background: var(--panel);
+    border: 1px dashed #3a3f4f;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .typing { color: var(--muted); font-size: 13px; font-style: italic; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+// Change this if your backend runs somewhere other than localhost:8000
+const API_BASE = "http://localhost:8000";
+
+function App() {
+  const [messages, setMessages] = useState([
+    { role: "bot", text: "Hi! Upload a document (or use the sample resume) and ask me anything about it.", sources: [] }
+  ]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  async function sendQuestion() {
+    const question = input.trim();
+    if (!question || loading) return;
+
+    setMessages(prev => [...prev, { role: "user", text: question }]);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Request failed");
+      }
+      const data = await res.json();
+      setMessages(prev => [...prev, { role: "bot", text: data.answer, sources: data.sources }]);
+    } catch (e) {
+      setMessages(prev => [...prev, { role: "bot", text: `Error: ${e.message}`, sources: [] }]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleFileUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUploading(true);
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: formData });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Upload failed");
+      }
+      setMessages(prev => [...prev, { role: "bot", text: `"${file.name}" ingested. Ask me about it!`, sources: [] }]);
+    } catch (err) {
+      setMessages(prev => [...prev, { role: "bot", text: `Upload error: ${err.message}`, sources: [] }]);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  return (
+    <React.Fragment>
+      <div className="header">
+        <h1>📄 DocBot</h1>
+        <p>RAG-powered document Q&A — Azure OpenAI + ChromaDB + FastAPI</p>
+      </div>
+
+      <div className="messages">
+        {messages.map((m, i) => (
+          <div key={i} className={`bubble ${m.role}`}>
+            {m.text}
+            {m.sources && m.sources.length > 0 && (
+              <div className="sources">Sources: {m.sources.join(", ")}</div>
+            )}
+          </div>
+        ))}
+        {loading && <div className="typing">DocBot is thinking...</div>}
+        <div ref={bottomRef} />
+      </div>
+
+      <div className="upload-row">
+        <label>
+          {uploading ? "Uploading..." : "📎 Upload a document"}
+          <input type="file" accept=".pdf,.txt,.md" style={{ display: "none" }} onChange={handleFileUpload} disabled={uploading} />
+        </label>
+      </div>
+
+      <div className="input-row">
+        <input
+          type="text"
+          placeholder="Ask something about your documents..."
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && sendQuestion()}
+        />
+        <button onClick={sendQuestion} disabled={loading || !input.trim()}>Send</button>
+      </div>
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
